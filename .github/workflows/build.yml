@@ -42,16 +42,14 @@ jobs:
             dist_path: dist/Channel3.app
     runs-on: ${{ matrix.os }}
     steps:
-      # lib/libmpv-2.dll (Windows build only) is expected to be tracked via
-      # Git LFS -- it's ~114MB, over GitHub's 100MB plain-blob limit. Once
-      # it's added to the repo via LFS, uncomment `with: lfs: true` below,
-      # or the checked-out file will just be a small LFS pointer and the
-      # Windows build will fail at the PyInstaller step looking for the
-      # real DLL. (Not needed for the Linux/Mac legs, which use the
-      # system-installed mpv library instead.)
+      # lib/libmpv-2.dll (Windows build only) is tracked via Git LFS --
+      # it's ~114MB, over GitHub's 100MB plain-blob limit. lfs: true tells
+      # checkout to pull the real file instead of the small LFS pointer.
+      # (Not needed for the Linux/Mac legs, which use the system-installed
+      # mpv library instead.)
       - uses: actions/checkout@v4
-        # with:
-        #   lfs: true
+        with:
+          lfs: true
 
       - uses: actions/setup-python@v5
         with:
