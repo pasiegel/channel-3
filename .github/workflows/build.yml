@@ -1,23 +1,25 @@
 name: Build
 
-# Runs on every push/PR that touches buildable code (so a doc-only change
-# doesn't burn CI minutes), plus version tags (which also publish a
-# GitHub Release with all three platform builds attached), and can always
-# be run by hand via the Actions tab.
+# Runs on every push to main and every PR, plus version tags (which also
+# publish a GitHub Release with all three platform builds attached), and
+# can always be run by hand via the Actions tab.
+#
+# Deliberately no `paths:` filter: GitHub applies path filters to tag
+# pushes too (comparing the tagged commit's diff against its parent), so
+# a `paths:` restriction here could silently skip building a release for
+# a tag pushed on a commit that happened not to touch app/**/etc -- e.g.
+# tagging an already-pushed commit after the fact. Simpler and more
+# predictable to just always build on every push; this is a small hobby
+# project, not something where CI minutes are a real constraint.
+#
+# `tags:` matches both "v1.0.0"-style and bare "0.0.1"-style tags (the
+# project's actual tags so far are the bare form) -- see the `release`
+# job below, which uses `github.ref_type == 'tag'` rather than checking
+# for a "v" prefix, for the same reason.
 on:
   push:
     branches: [main]
-    tags: ["v*"]
-    paths:
-      - "app/**"
-      - "lib/**"
-      - "run.py"
-      - "requirements.txt"
-      - "build_exe.bat"
-      - "build_linux.sh"
-      - "build_mac.sh"
-      - "Channel3.spec"
-      - ".github/workflows/build.yml"
+    tags: ["v*", "*.*.*"]
   pull_request:
     branches: [main]
   workflow_dispatch: {}
@@ -115,7 +117,11 @@ jobs:
 
   release:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    # github.ref_type is 'tag' for any tag push, regardless of naming
+    # convention -- this project's tags are the bare "0.0.1" form, not
+    # "v0.0.1", so a startsWith(..., 'refs/tags/v') check would never
+    # match them.
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     # softprops/action-gh-release needs write access to create the Release
     # and upload assets to it -- GitHub's default GITHUB_TOKEN permissions

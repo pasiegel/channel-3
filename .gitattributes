@@ -1,1 +1,23 @@
+# Without this, git's line-ending handling depends entirely on each
+# contributor's local core.autocrlf setting, which is how a `git status`
+# could end up listing ~30 files as "modified" purely from Windows/Unix
+# checkout differences with zero real content changes (ran into exactly
+# this while syncing this repo from its Windows dev environment). This
+# makes git normalize line endings consistently for everyone/every CI
+# runner, independent of platform or local git config.
+* text=auto eol=lf
+
+# Windows batch files: keep CRLF explicitly rather than falling through
+# to the LF default above. LF-only .bat files generally work in modern
+# cmd.exe, but there's no upside to risking it on scripts that are only
+# ever run on Windows anyway.
+*.bat text eol=crlf
+
+# Binary -- must not go through the above text normalization.
+lib/app_icon.ico binary
+lib/VCR_OSD_MONO.ttf binary
+lib/yt-dlp.exe binary
+
+# Tracked via Git LFS (~114MB, over GitHub's 100MB plain-blob limit) --
+# see README.md's Building From Source / CI sections.
 lib/libmpv-2.dll filter=lfs diff=lfs merge=lfs -text

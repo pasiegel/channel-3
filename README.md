@@ -9,6 +9,7 @@ retro on-screen UI, CRT scanline filters, and a startup color-bar test
 pattern.
 
 The name's a nod to the channel you'd flip a TV to for a hooked-up VCR.
+See [CHANGELOG.md](CHANGELOG.md) for what's new in each release.
 
 <p align="center">
   <img src="docs/screenshots/main-menu.png" width="49%" alt="Channel 3 main menu">
