@@ -1,6 +1,7 @@
 import tkinter as tk
 
 from app import theme
+from app.keyboard_ui import OnScreenKeyboard
 
 
 def _center_over(parent, dialog):
@@ -79,8 +80,10 @@ def ask_resume(parent, title, position_seconds):
 
 
 def ask_text(parent, prompt, initial="", mask=False, hint=""):
-    """Modal text-entry dialog. Returns the entered string, or None if
-    cancelled (Escape). Enter with an empty field also cancels (None) so
+    """Modal text-entry dialog, driven by the same on-screen keyboard used
+    for Jellyfin library search (arrow keys + Enter, no physical keyboard
+    required -- typing on one still works too). Returns the entered string,
+    or None if cancelled (Escape). DONE with an empty field returns "" so
     editing a value can't accidentally save it blank."""
     result = {"value": None}
 
@@ -101,36 +104,43 @@ def ask_text(parent, prompt, initial="", mask=False, hint=""):
             font=theme.font(9), anchor="w",
         ).pack(padx=24, anchor="w")
 
-    entry = tk.Entry(
-        dialog, bg=theme.INPUT_BG, fg=theme.FG, insertbackground=theme.FG,
-        font=theme.font(12), relief="flat", highlightthickness=1,
-        highlightbackground=theme.FG_DIM, highlightcolor=theme.ACCENT, width=36,
-    )
-    if mask:
-        entry.config(show="*")
-    entry.insert(0, initial)
-    entry.pack(padx=24, pady=(8, 4), fill="x")
-
-    tk.Label(
-        dialog, text="ENTER SAVE   ESC CANCEL", bg=theme.BG, fg=theme.FG_DIM,
-        font=theme.font(9), anchor="w",
-    ).pack(padx=24, pady=(0, 16), anchor="w")
-
-    def confirm(event=None):
-        result["value"] = entry.get()
+    def confirm(value):
+        result["value"] = value
         dialog.destroy()
 
     def cancel(event=None):
         dialog.destroy()
 
-    entry.bind("<Return>", confirm)
+    keyboard = OnScreenKeyboard(
+        dialog, on_change=lambda text: None, on_done=confirm,
+        prompt=prompt.upper(), mask=mask,
+    )
+    keyboard.pack(padx=24, pady=(8, 4), anchor="w")
+    keyboard.reset(initial)
+
+    tk.Label(
+        dialog, text="TYPE OR USE ARROWS/ENTER   SHIFT=CASE   ESC CANCEL",
+        bg=theme.BG, fg=theme.FG_DIM, font=theme.font(9), anchor="w",
+    ).pack(padx=24, pady=(0, 16), anchor="w")
+
+    def handle_typed_key(event):
+        char = event.char
+        if char and char.isprintable():
+            keyboard.type_char(char)
+
+    dialog.bind("<Up>", lambda e: keyboard.move(-1, 0))
+    dialog.bind("<Down>", lambda e: keyboard.move(1, 0))
+    dialog.bind("<Left>", lambda e: keyboard.move(0, -1))
+    dialog.bind("<Right>", lambda e: keyboard.move(0, 1))
+    dialog.bind("<Return>", lambda e: keyboard.activate())
+    dialog.bind("<BackSpace>", lambda e: keyboard.backspace())
+    dialog.bind("<Key>", handle_typed_key)
     dialog.bind("<Escape>", cancel)
     dialog.protocol("WM_DELETE_WINDOW", cancel)
 
     _center_over(parent, dialog)
 
-    entry.focus_set()
-    entry.icursor(tk.END)
+    dialog.focus_set()
     dialog.grab_set()
     parent.wait_window(dialog)
     return result["value"]

@@ -1,16 +1,66 @@
 import math
 import os
+import sys
 import threading
 import time
 import tkinter as tk
 
 from app import mpv_bootstrap  # noqa: F401  (must run before `import mpv`)
-import mpv
+try:
+    import mpv
+    MPV_IMPORT_ERROR = None
+except OSError as e:
+    # Most commonly: libmpv isn't installed/discoverable on this system.
+    # Windows always ships its own libmpv-2.dll (see mpv_bootstrap.py) so
+    # this shouldn't happen there; on Linux it depends on a system package
+    # that isn't available on every distro (e.g. Steam Deck's SteamOS,
+    # which has no package manager available by default). Caught here
+    # rather than left to crash at import time -- main.run() checks
+    # MPV_IMPORT_ERROR before building any window, so the app can show a
+    # real error dialog instead of a bare traceback with no visible
+    # console (as on Steam Deck's Game Mode).
+    mpv = None
+    MPV_IMPORT_ERROR = e
 
 from app import theme
 from app.paths import LIB_DIR
 
 SCANLINE_SHADER_PATH = os.path.join(LIB_DIR, "scanline.glsl")
+
+
+def mpv_missing_help():
+    """Platform-tailored instructions for installing libmpv, shown when
+    MPV_IMPORT_ERROR is set. Only meaningful to call in that case."""
+    if not sys.platform.startswith("linux"):
+        return "Try reinstalling mpv, or re-downloading Channel 3."
+
+    try:
+        with open("/etc/os-release", encoding="utf-8") as f:
+            os_release = f.read().lower()
+    except OSError:
+        os_release = ""
+
+    if "steamos" in os_release:
+        return (
+            "This looks like SteamOS (Steam Deck). SteamOS has no package "
+            "manager available by default, so mpv has to be installed by "
+            "hand:\n"
+            "  1. Switch to Desktop Mode.\n"
+            "  2. Open a terminal (Konsole) and run:\n"
+            "       sudo steamos-readonly disable\n"
+            "       sudo pacman -Sy mpv\n"
+            "       sudo steamos-readonly enable\n"
+            "  3. Relaunch Channel 3.\n"
+            "(Re-enabling steamos-readonly afterward keeps the OS eligible "
+            "for normal SteamOS updates.)"
+        )
+    return (
+        "Install mpv's shared library for your distro, then relaunch "
+        "Channel 3:\n"
+        "  Debian/Ubuntu:  sudo apt install libmpv2\n"
+        "  Fedora:         sudo dnf install mpv-libs\n"
+        "  Arch:           sudo pacman -S mpv"
+    )
 
 
 class PlayerView(tk.Frame):

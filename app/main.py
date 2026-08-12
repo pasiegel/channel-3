@@ -1,6 +1,7 @@
 import os
 import sys
 import tkinter as tk
+from tkinter import messagebox
 
 from app import font_bootstrap
 font_bootstrap.load_bundled_fonts()  # must run before any Tk root is created
@@ -9,6 +10,7 @@ from app import theme
 from app import screenshot
 from app.config import config
 from app.paths import LIB_DIR, BASE_DIR
+from app import player as player_module
 from app.player import PlayerView
 from app.scanlines import ScanlineOverlay
 from app.ui import RetroListScreen
@@ -371,6 +373,26 @@ def _run_smoke_test(app, deep=False):
 
 
 def run():
+    if player_module.MPV_IMPORT_ERROR is not None:
+        # import mpv failed (most commonly: libmpv isn't installed/
+        # discoverable on this system) -- caught at import time in
+        # player.py so we get a real window here instead of a bare
+        # traceback with no visible console (as on Steam Deck's Game
+        # Mode). Nothing in the app works without a video engine, so
+        # there's no reasonable degraded mode to fall back into --
+        # show the diagnosis and exit rather than launch a menu that
+        # can only ever fail to play anything.
+        error_root = tk.Tk()
+        error_root.withdraw()
+        messagebox.showerror(
+            "Channel 3 -- Missing Video Engine",
+            "Channel 3 can't find libmpv, the video engine it needs to "
+            f"play anything.\n\n{player_module.mpv_missing_help()}\n\n"
+            f"Details: {player_module.MPV_IMPORT_ERROR}",
+        )
+        error_root.destroy()
+        sys.exit(1)
+
     app = App()
     if os.environ.get("MP240_SMOKE_TEST_DEEP") == "1":
         _run_smoke_test(app, deep=True)

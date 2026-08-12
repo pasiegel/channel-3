@@ -4,26 +4,32 @@ from app import theme
 
 
 class OnScreenKeyboard(tk.Frame):
-    """A remote-control-friendly A-Z keyboard: arrow keys move a highlighted
-    cell, Enter presses it. No physical keyboard needed to drive it, though
-    typing on one works too via the host screen's own key bindings calling
-    into move()/activate()."""
+    """A remote-control-friendly keyboard (letters, digits, and the URL/path
+    symbols . : / - _ @): arrow keys move a highlighted cell, Enter presses
+    it. No physical keyboard needed to drive it, though typing on one works
+    too via the host screen's own key bindings calling into
+    move()/activate()/type_char()."""
 
     ROWS = [
         list("ABCDEFG"),
         list("HIJKLMN"),
         list("OPQRSTU"),
         list("VWXYZ") + ["SPACE", "BKSP"],
+        list("1234567890"),
+        list(".:/-_@") + ["SHIFT"],
         ["CLEAR", "DONE"],
     ]
 
-    def __init__(self, parent, on_change, on_done):
+    def __init__(self, parent, on_change, on_done, prompt="SEARCH", mask=False):
         super().__init__(parent, bg=theme.BG)
         self.on_change = on_change
         self.on_done = on_done
+        self.prompt = prompt
+        self.mask = mask
         self.text = ""
         self._row = 0
         self._col = 0
+        self._shift = True  # letters type uppercase until SHIFT is toggled off
 
         self.query_label = tk.Label(
             self, text="", bg=theme.BG, fg=theme.ACCENT,
@@ -66,11 +72,15 @@ class OnScreenKeyboard(tk.Frame):
         self.text = initial_text
         self._row = 0
         self._col = 0
+        if not self._shift:
+            self._shift = True
+            self._apply_shift_case()
         self._update_query_label()
         self._highlight()
 
     def _update_query_label(self):
-        self.query_label.config(text=f"SEARCH: {self.text}_")
+        shown = "*" * len(self.text) if self.mask else self.text
+        self.query_label.config(text=f"{self.prompt}: {shown}_")
 
     def _highlight(self):
         for r, row_widgets in enumerate(self._key_widgets):
@@ -99,10 +109,25 @@ class OnScreenKeyboard(tk.Frame):
             self.backspace()
         elif key == "CLEAR":
             self.clear()
+        elif key == "SHIFT":
+            self.toggle_shift()
         elif key == "DONE":
             self.on_done(self.text)
+        elif key.isalpha():
+            self.type_char(key if self._shift else key.lower())
         else:
             self.type_char(key)
+
+    def toggle_shift(self):
+        self._shift = not self._shift
+        self._apply_shift_case()
+
+    def _apply_shift_case(self):
+        for r, row_widgets in enumerate(self._key_widgets):
+            for c, widget in enumerate(row_widgets):
+                key = self.ROWS[r][c]
+                if len(key) == 1 and key.isalpha():
+                    widget.config(text=key if self._shift else key.lower())
 
     def type_char(self, char):
         """Appends a character typed on a physical keyboard -- independent

@@ -77,7 +77,19 @@ installed.
 folder (see [Building from source](#building-from-source)). Requires
 `libmpv` installed system-wide (`sudo apt install libmpv2` on
 Debian/Ubuntu, `sudo dnf install mpv-libs` on Fedora, or your distro's
-equivalent).
+equivalent). If libmpv can't be found, the app now shows a dialog
+explaining how to install it instead of crashing on launch.
+
+**Steam Deck / SteamOS:** SteamOS has no package manager available by
+default, so `mpv` isn't there out of the box and needs installing by hand
+from Desktop Mode:
+```
+sudo steamos-readonly disable
+sudo pacman -Sy mpv
+sudo steamos-readonly enable
+```
+Re-enabling `steamos-readonly` afterward keeps the OS eligible for normal
+SteamOS updates. Not yet tested on real Steam Deck hardware.
 
 **macOS:** open `dist/Channel3.app` (see
 [Building from source](#building-from-source)). Requires `mpv` installed
@@ -212,7 +224,10 @@ own screen of settings rows. Toggle-style settings (like Loop/Resume
 Playback) apply and save immediately when changed with ◄/►/Enter — there's
 no separate Save step. Rows that show free text (a folder list, feed list,
 city, server URL, etc.) open a themed sub-screen or text-entry popup when
-you press Enter on them:
+you press Enter on them. The text-entry popup uses the same on-screen
+keyboard as the search screens (letters, digits, `. : / - _ @`, arrow
+keys + Enter, or just type on a physical keyboard) — remote/gamepad
+friendly for every settings field, not just search.
 
 - **Local Files** — **Media Folders** (add/remove folders to browse; video/
   audio files and `.m3u`/`.m3u8` playlists), **Loop Playback** (ON/OFF),
@@ -325,7 +340,7 @@ app/
   mpv_bootstrap.py         Puts lib/ on PATH before `import mpv`
   font_bootstrap.py         Loads lib/VCR_OSD_MONO.ttf privately (Windows only)
   updater.py                Checks/installs yt-dlp updates from GitHub releases
-  keyboard_ui.py             OnScreenKeyboard: A-Z grid used by IPTV + Jellyfin search
+  keyboard_ui.py             OnScreenKeyboard: letters/digits/symbols grid used by search screens and every settings text-entry dialog
   scanlines.py               ScanlineOverlay: transparent-window CRT effect (Windows only)
   screenshot.py               F12 screenshot capture (all platforms)
   modules/
@@ -369,6 +384,13 @@ dist/                     Built output (Channel3/ on Windows/Linux,
   so it works best for formats your system's mpv build can already decode
   natively. Jellyfin items aren't currently resume-tracked (only Local
   Files are).
+- On Linux, the app depends on a system-installed `libmpv` (see
+  [Running it](#running-it)) rather than bundling its own like the Windows
+  build does — Linux shared-library portability across distros is fragile
+  enough that bundling isn't worth the risk yet. This is a real problem on
+  immutable/no-package-manager distros like Steam Deck's SteamOS, which
+  needs a manual one-time `pacman` install (see above). If libmpv still
+  can't be found, the app shows a diagnostic dialog instead of crashing.
 - **UI Scanlines** are a borderless, always-on-top, click-through Toplevel
   window using Tk's Windows-only `-transparentcolor` attribute so the real
   menu content shows through underneath — there's no portable Tk

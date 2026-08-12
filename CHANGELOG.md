@@ -3,6 +3,26 @@
 All notable changes to this project are documented here. Format loosely
 follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+### Added
+- The on-screen keyboard (previously only in IPTV/Jellyfin library search)
+  now also drives every settings text-entry dialog -- Jellyfin Server URL/
+  Username/Password, IPTV Playlist Source, Weather City, YouTube Channel
+  Feed URL/Name -- instead of a plain text box that needed a physical
+  keyboard. It gained a digits row, a `. : / - _ @` symbols row (for URLs
+  and paths), and a SHIFT key for letter case; physical typing still works
+  too and preserves exact case (unlike the search screens, which
+  intentionally uppercase typed input to match the retro all-caps look).
+
+### Fixed
+- Channel 3 crashed instantly on startup, with no visible error, on any
+  Linux system where libmpv isn't discoverable via the system package
+  manager -- notably Steam Deck's SteamOS, which has none available by
+  default. Now shows a dialog explaining how to install it (with
+  SteamOS-specific steps) instead of a bare traceback with no console to
+  see it on.
+
 ## [0.0.3] - 2026-08-11
 
 ### Fixed
