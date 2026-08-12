@@ -1,0 +1,136 @@
+name: Build
+
+# Runs on every push/PR that touches buildable code (so a doc-only change
+# doesn't burn CI minutes), plus version tags (which also publish a
+# GitHub Release with all three platform builds attached), and can always
+# be run by hand via the Actions tab.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths:
+      - "app/**"
+      - "lib/**"
+      - "run.py"
+      - "requirements.txt"
+      - "build_exe.bat"
+      - "build_linux.sh"
+      - "build_mac.sh"
+      - "Channel3.spec"
+      - ".github/workflows/build.yml"
+  pull_request:
+    branches: [main]
+  workflow_dispatch: {}
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: windows
+            build_script: build_exe.bat
+            dist_path: dist/Channel3
+          - os: ubuntu-latest
+            name: linux
+            build_script: build_linux.sh
+            dist_path: dist/Channel3
+          - os: macos-latest
+            name: macos
+            build_script: build_mac.sh
+            dist_path: dist/Channel3.app
+    runs-on: ${{ matrix.os }}
+    steps:
+      # lib/libmpv-2.dll (Windows build only) is expected to be tracked via
+      # Git LFS -- it's ~114MB, over GitHub's 100MB plain-blob limit. Once
+      # it's added to the repo via LFS, uncomment `with: lfs: true` below,
+      # or the checked-out file will just be a small LFS pointer and the
+      # Windows build will fail at the PyInstaller step looking for the
+      # real DLL. (Not needed for the Linux/Mac legs, which use the
+      # system-installed mpv library instead.)
+      - uses: actions/checkout@v4
+        # with:
+        #   lfs: true
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Install system dependencies (Linux)
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libmpv2
+
+      - name: Install system dependencies (macOS)
+        if: matrix.os == 'macos-latest'
+        run: brew install mpv
+
+      # The build scripts (build_exe.bat / build_linux.sh / build_mac.sh)
+      # assume a local venv/ with pyinstaller installed in it, matching how
+      # this project is built for local dev -- create a real one here (not
+      # just a --system-site-packages shim, which wouldn't get its own
+      # console-script launchers) and install into it directly, so the
+      # build scripts work unmodified on CI.
+      - name: Create venv and install dependencies (Windows)
+        if: matrix.os == 'windows-latest'
+        shell: cmd
+        run: |
+          python -m venv venv
+          venv\Scripts\python.exe -m pip install --upgrade pip
+          venv\Scripts\pip.exe install -r requirements.txt pyinstaller
+
+      - name: Create venv and install dependencies (Linux/macOS)
+        if: matrix.os != 'windows-latest'
+        shell: bash
+        run: |
+          python -m venv venv
+          venv/bin/python -m pip install --upgrade pip
+          venv/bin/pip install -r requirements.txt pyinstaller
+
+      - name: Build (Windows)
+        if: matrix.os == 'windows-latest'
+        shell: cmd
+        run: build_exe.bat
+
+      - name: Build (Linux)
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash
+        run: |
+          chmod +x build_linux.sh
+          ./build_linux.sh
+
+      - name: Build (macOS)
+        if: matrix.os == 'macos-latest'
+        shell: bash
+        run: |
+          chmod +x build_mac.sh
+          ./build_mac.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Channel3-${{ matrix.name }}
+          path: ${{ matrix.dist_path }}
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Zip each platform's build
+        run: |
+          cd artifacts
+          for dir in */; do
+            name="${dir%/}"
+            (cd "$name" && zip -r "../${name}.zip" .)
+          done
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*.zip
+          generate_release_notes: true
