@@ -6,6 +6,7 @@ import feedparser
 from app import crypto
 from app import dialogs
 from app import scanlines
+from app import theme
 from app import updater
 from app.settings_ui import SettingsRowScreen
 from app.ui import RetroListScreen
@@ -191,10 +192,21 @@ class PlayerSettingsScreen(SettingsRowScreen):
             lambda: self.app.config.get("player", "scanlines_mpv", default=False),
             self._set_mpv_scanlines,
         )
+        self.add_cycle(
+            "Text Size",
+            theme.TEXT_SCALE_OPTIONS,
+            lambda: self.app.config.get("player", "text_scale", default=1.0),
+            self._set_text_scale,
+        )
 
     def _set_fullscreen(self, value):
         self.app.config.set("player", "fullscreen", value)
         self.app.apply_fullscreen(value)
+        # The window itself goes fullscreen immediately, but text size
+        # doesn't rescale to match until restart (see theme.TEXT_SCALE /
+        # theme.compute_text_scale) -- flag that so it doesn't look like
+        # fullscreen "didn't do anything" to text size.
+        self.app._show_toast("RESTART TO MATCH TEXT SIZE TO FULLSCREEN")
 
     def _set_ui_scanlines(self, value):
         self.app.config.set("player", "scanlines_ui", value)
@@ -202,6 +214,13 @@ class PlayerSettingsScreen(SettingsRowScreen):
 
     def _set_mpv_scanlines(self, value):
         self.app.config.set("player", "scanlines_mpv", value)
+
+    def _set_text_scale(self, value):
+        # Screens are built once and cached for the app's lifetime (see
+        # App._get_screen), so an already-built screen's widgets keep
+        # their current font size regardless -- this can't apply live.
+        self.app.config.set("player", "text_scale", value)
+        self.app._show_toast("TEXT SIZE CHANGED -- RESTART TO APPLY")
 
     def on_show(self):
         self.refresh_values()

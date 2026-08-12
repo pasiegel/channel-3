@@ -108,7 +108,12 @@ class IPTVScreen(RetroListScreen):
                     text = f.read()
             channels = assign_channel_numbers(parse_m3u(text))
         except Exception as e:  # noqa: BLE001
-            self.after(0, lambda: self._show_error(str(e)))
+            # Capture the message now -- "except ... as e" unbinds e when
+            # this block exits, but the lambda passed to self.after()
+            # doesn't run until later, so closing over e directly raises
+            # NameError instead of showing the actual error.
+            message = str(e)
+            self.after(0, lambda: self._show_error(message))
             return
         self.after(0, lambda: self._show_channels(channels))
 

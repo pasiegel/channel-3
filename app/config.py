@@ -36,7 +36,8 @@ DEFAULTS = {
         "window_width": 960,
         "window_height": 720,
         "scanlines_ui": False,
-        "scanlines_mpv": False
+        "scanlines_mpv": False,
+        "text_scale": 1.0
     }
 }
 

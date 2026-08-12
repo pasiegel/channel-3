@@ -39,6 +39,17 @@ class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.config_obj = config  # avoid clashing with tk's own .config()/.configure()
+        # Must happen before any widget that calls theme.font() is built --
+        # PlayerView (a few lines below) is the earliest one. Fullscreen
+        # gets an extra screen-relative boost on top of the user's manual
+        # preset (see theme.compute_text_scale) -- winfo_screenwidth() is
+        # the physical display's resolution, available immediately even
+        # before this window has its own geometry set.
+        theme.TEXT_SCALE = theme.compute_text_scale(
+            preset_scale=config.get("player", "text_scale", default=1.0),
+            fullscreen=config.get("player", "fullscreen", default=False),
+            screen_width=self.winfo_screenwidth(),
+        )
         self.title("Channel 3")
         self.configure(bg=theme.BG)
         self._apply_icon()

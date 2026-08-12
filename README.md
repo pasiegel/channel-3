@@ -146,22 +146,21 @@ screen construction alone wouldn't catch).
 
 `.github/workflows/build.yml` builds all three platforms on every push to
 `main`, on every pull request, and by hand via the Actions tab — each
-platform's build is uploaded as a workflow artifact. Pushing a tag like
-`v1.0.0` additionally zips each platform's build and attaches it to a new
-GitHub Release.
+platform's build is uploaded as a workflow artifact (not a public
+release, just attached to that workflow run — see below for that).
+`lib/libmpv-2.dll` is checked into the repo via Git LFS, and the
+Windows leg's `actions/checkout` step uses `lfs: true` to pull the real
+file rather than a small LFS pointer.
 
-This hasn't been exercised on a real GitHub Actions run yet (the project
-isn't published there as of writing) — once pushed, check the Actions tab
-for the first run's logs, especially on the Linux/Mac legs, since this
-dev environment can only build and test the Windows leg locally.
-
-**The Windows build leg needs `lib/libmpv-2.dll` checked in via Git LFS**
-(see the note in [Building from source](#building-from-source) — it's too
-large for a plain git blob) before it'll pass in CI; until then, expect
-the Windows leg specifically to fail at the PyInstaller step with a
-missing-file error. Once it's added via LFS, add `with: { lfs: true }` to
-the `actions/checkout` step in `build.yml` too, or the checked-out DLL
-will just be a small LFS pointer file instead of the real binary.
+**Cutting a release:** push a tag matching `v*` (e.g. `v1.0.0`) —
+that additionally zips each platform's build and publishes them to a new
+GitHub Release (auto-generated release notes from the commits since the
+last tag). This is a separate `release` job gated on
+`startsWith(github.ref, 'refs/tags/v')`, with its own `contents: write`
+permission (needed for `softprops/action-gh-release` to actually create
+the release — GitHub's default token permissions are read-only otherwise
+and this step would fail with a 403). `commit_and_push.ps1` can create
+and push the tag for you as part of a normal commit — see below.
 
 ## Controls
 
@@ -239,7 +238,19 @@ you press Enter on them:
   real GLSL shader applied to actual video playback via mpv, works on all
   platforms. The two are independent and use completely different
   mechanisms (see Notes below) since Tkinter can't render on top of mpv's
-  video output or vice versa.
+  video output or vice versa. **Text Size** (SMALL/MEDIUM/LARGE/EXTRA
+  LARGE) scales all of the app's own UI text (menus, settings, dialogs,
+  the on-screen keyboard, etc.) — **changing it needs an app restart to
+  take effect** (a toast confirms this when you change it), since every
+  screen's widgets are only ever built once and reused for the rest of
+  the app's life. **In Fullscreen**, text additionally auto-scales
+  relative to your actual screen resolution (a "10-foot UI" — legible
+  from across a room on a TV, not just sized for reading a foot away like
+  a desktop window), stacked on top of whatever Text Size you picked; it
+  never shrinks below the windowed size, and is capped well short of
+  overflowing any row. This also means toggling **Fullscreen** applies
+  the window-size change immediately, but text won't rescale to match
+  until you restart (its own toast says so when you flip it).
 - **Updates** — shows the bundled **yt-dlp** version and a **Check For
   Updates** row. Checks GitHub's latest yt-dlp release; if newer, asks to
   confirm before downloading and replacing the bundled binary in place —

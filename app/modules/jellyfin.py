@@ -141,7 +141,13 @@ class JellyfinScreen(RetroListScreen):
             self.client.login(username, password)
         except (JellyfinError, requests.RequestException) as e:
             self.client = None
-            self.after(0, lambda: self._show_error(f"Login failed: {e}"))
+            # Capture the formatted message now -- "except ... as e" unbinds
+            # e when this block exits, but self.after() doesn't run the
+            # lambda until later, so closing over e directly would raise
+            # NameError instead of showing the actual login error (see the
+            # same fix already applied in weather.py::_fetch).
+            message = f"Login failed: {e}"
+            self.after(0, lambda: self._show_error(message))
             return
         self.after(0, self._browse_current)
 
@@ -157,7 +163,10 @@ class JellyfinScreen(RetroListScreen):
                 parent_id, _name = self.path_stack[-1]
                 items = self.client.get_items(parent_id)
         except requests.RequestException as e:
-            self.after(0, lambda: self._show_error(f"Error: {e}"))
+            # See _login_and_browse above for why the message is captured
+            # into a plain variable before the deferred lambda.
+            message = f"Error: {e}"
+            self.after(0, lambda: self._show_error(message))
             return
         self.after(0, lambda: self._show_items(items))
 
@@ -256,7 +265,10 @@ class JellyfinScreen(RetroListScreen):
         try:
             results = self.client.search(query)
         except requests.RequestException as e:
-            self.after(0, lambda: self._show_error(f"Search error: {e}"))
+            # See _login_and_browse above for why the message is captured
+            # into a plain variable before the deferred lambda.
+            message = f"Search error: {e}"
+            self.after(0, lambda: self._show_error(message))
             return
         self.after(0, lambda: self._show_search_results(query, results))
 
